@@ -6,7 +6,7 @@
         <ImplicitUsings>disable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <!-- Bumped by the release run in anvilco/package-ops, which checks the last tag matches -->
-        <Version>1.2.0</Version>
+        <Version>1.3.0</Version>
 
         <PackageId>Anvil</PackageId>
         <Authors>useanvil.com, Allan Almazan</Authors>

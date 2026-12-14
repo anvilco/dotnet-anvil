@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.3.0] - 2026-12-14
+
 - Sync the generated API types in `Anvil.Types` with the production API.
 - Remove `Anvil.Types.GraphQL.InvoiceBucketItem` and `InvoiceUnitItem`, which the API's schema defined but no field ever returned. As with `CardVerification` in v1.2.0, the removal is treated as a fix and accepted in `src/Anvil/CompatibilitySuppressions.xml` rather than waiting for a major.
 - Deprecate `Anvil.Types.GraphQL.Tag.Id`: the API no longer returns a tag's numeric id, so use `Eid`. The property is kept, marked `[Obsolete]`, until the next major.
