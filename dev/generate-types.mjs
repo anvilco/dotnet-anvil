@@ -21,7 +21,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { buildSchema, isInputObjectType, isListType, isNonNullType, isObjectType, isScalarType, valueFromAST } from 'graphql'
+import { buildSchema, getNamedType, isEnumType, isInputObjectType, isListType, isNonNullType, isObjectType, isScalarType, valueFromAST } from 'graphql'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(import.meta.url)
@@ -137,7 +137,8 @@ class ClassBuilder {
     this.properties.push({ name, jsonName, type, description, required, deprecated })
   }
 
-  // A nested static class of string constants for an enum property
+  // A nested static class of string constants for an enum property. A value
+  // is its string, or { name, description } to document the constant.
   addEnumValues(jsonName, values) {
     const className = `${pascal(jsonName)}Values`
     if (this.nested.some((n) => n.className === className)) return
@@ -158,7 +159,9 @@ class ClassBuilder {
       out.push(`${inner}public static class ${nested.className}`)
       out.push(`${inner}{`)
       for (const value of nested.values) {
-        out.push(`${inner}${INDENT}public const string ${pascal(value)} = ${csString(value)};`)
+        const { name, description } = typeof value === 'string' ? { name: value } : value
+        out.push(...summary(description, inner + INDENT))
+        out.push(`${inner}${INDENT}public const string ${pascal(name)} = ${csString(name)};`)
       }
       out.push(`${inner}}`)
     }
@@ -227,7 +230,22 @@ function graphqlType(type, json) {
     if (!mapped) throw new Error(`Unexpected scalar ${type.name}`)
     return mapped
   }
+  if (isEnumType(type)) return 'string'
   return graphqlClassName(type.name)
+}
+
+// For a field or argument of an enum type (or a list of one), adds its values
+// to `cls` as constants, as the REST enums are, and returns the note that
+// points the property at them.
+function addGraphqlEnumValues(cls, jsonName, type) {
+  const named = getNamedType(type)
+  if (!isEnumType(named)) return null
+  const name = isListType(isNonNullType(type) ? type.ofType : type) ? singular(jsonName) : jsonName
+  cls.addEnumValues(
+    name,
+    named.getValues().map((value) => ({ name: value.name, description: value.description?.trim() })),
+  )
+  return `See <see cref="${pascal(name)}Values"/>.`
 }
 
 function graphqlDefault(value) {
@@ -263,7 +281,7 @@ function generateGraphql(schema) {
     const description = [type.description?.trim(), renamed].filter(Boolean).join('\n\n')
     const cls = new ClassBuilder(className, { description })
     for (const field of Object.values(type.getFields())) {
-      const descriptions = [field.description?.trim()].filter(Boolean)
+      const descriptions = [field.description?.trim(), addGraphqlEnumValues(cls, field.name, field.type)].filter(Boolean)
       const defaultValue = isInput ? defaultOf(field) : undefined
       if (defaultValue !== undefined) {
         descriptions.push(`Defaults to \`${graphqlDefault(defaultValue)}\` when left out.`)
@@ -305,7 +323,7 @@ function generateOperations(schema) {
         .join('\n\n')
       const cls = new ClassBuilder(className, { description })
       for (const arg of field.args) {
-        const descriptions = [arg.description?.trim()].filter(Boolean)
+        const descriptions = [arg.description?.trim(), addGraphqlEnumValues(cls, arg.name, arg.type)].filter(Boolean)
         const defaultValue = defaultOf(arg)
         if (defaultValue !== undefined) {
           descriptions.push(`Defaults to \`${graphqlDefault(defaultValue)}\` when left out.`)
