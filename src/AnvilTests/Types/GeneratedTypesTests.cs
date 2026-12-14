@@ -116,6 +116,28 @@ namespace AnvilTests.Types
         }
 
         [Fact]
+        public void GraphQLEnums_AreStringsWithDocumentedValues()
+        {
+            Assert.Equal("document_template", DownloadArgs.ObjectTypeValues.DocumentTemplate);
+            Assert.Equal("zip", DownloadArgs.FormatValues.Zip);
+
+            // A value the API adds later is accepted rather than rejected
+            var args = new DownloadArgs { Eid = "cast1", ObjectType = "someFutureType" };
+            Assert.Equal("someFutureType", JObject.Parse(Serialize(args))["objectType"]!.ToString());
+        }
+
+        [Fact]
+        public void RemovedTagIdIsKeptButObsolete()
+        {
+            var id = typeof(Tag).GetProperty("Id")!;
+            Assert.NotNull(id.GetCustomAttributes(typeof(ObsoleteAttribute), false).SingleOrDefault());
+
+#pragma warning disable CS0618 // Tag.Id is obsolete
+            Assert.Equal(7, Deserialize<Tag>(@"{ ""eid"": ""tag1"", ""id"": 7 }").Id);
+#pragma warning restore CS0618
+        }
+
+        [Fact]
         public void RestTypes_NestedObjectsGetTheirOwnClasses()
         {
             var request = new GenerateHtmlPdfRequest
